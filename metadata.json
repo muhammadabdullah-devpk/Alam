@@ -1,0 +1,6 @@
+{
+  "name": "Academy Performance Portal",
+  "description": "An enterprise-grade academy performance dashboard with AI-powered grading, prediction, student tracking, and analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,209 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  teacher
+  student
+}
+
+enum SubmissionStatus {
+  submitted
+  late
+  pending
+  rejected
+  approved
+}
+
+enum GradeType {
+  Excellent
+  Very_Good @map("Very Good")
+  Good
+  Average
+  Poor
+  Need_Improvement @map("Need Improvement")
+}
+
+enum Priority {
+  High
+  Medium
+  Low
+}
+
+model User {
+  id               String         @id @default(uuid())
+  email            String         @unique
+  name             String
+  role             Role           @default(student)
+  passwordHash     String
+  isFirstLogin     Boolean        @default(true)
+  avatarUrl        String?
+  
+  // Student Specific
+  rollNumber       String?        @unique
+  classId          String?
+  class            Class?         @relation(fields: [classId], references: [id])
+  section          String?
+  attendanceRate   Float?         @default(100.0)
+  performanceScore Float?         @default(0.0)
+
+  // Relations
+  submissions      Submission[]
+  sessions         LoginSession[]
+  notifications    Notification[]
+  announcements    Announcement[]
+  rewards          Reward[]
+
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model Class {
+  id        String    @id @default(uuid())
+  name      String    // e.g. "Grade 10"
+  section   String    // e.g. "A"
+  students  User[]
+  subjects  Subject[]
+
+  createdAt DateTime  @default(now())
+}
+
+model Subject {
+  id          String       @id @default(uuid())
+  name        String
+  classId     String
+  class       Class        @relation(fields: [classId], references: [id])
+  units       Unit[]
+  assignments Assignment[]
+
+  createdAt   DateTime     @default(now())
+}
+
+model Unit {
+  id          String       @id @default(uuid())
+  subjectId   String
+  subject     Subject      @relation(fields: [subjectId], references: [id])
+  name        String
+  exercises   Exercise[]
+  assignments Assignment[]
+
+  createdAt   DateTime     @default(now())
+}
+
+model Exercise {
+  id          String       @id @default(uuid())
+  unitId      String
+  unit        Unit         @relation(fields: [unitId], references: [id])
+  name        String
+  assignments Assignment[]
+
+  createdAt   DateTime     @default(now())
+}
+
+model Assignment {
+  id           String       @id @default(uuid())
+  subjectId    String
+  subject      Subject      @relation(fields: [subjectId], references: [id])
+  unitId       String
+  unit         Unit         @relation(fields: [unitId], references: [id])
+  exerciseId   String
+  exercise     Exercise     @relation(fields: [exerciseId], references: [id])
+  title        String
+  description  String
+  deadlineDate String       // YYYY-MM-DD
+  deadlineTime String       // HH:MM
+  maxMarks     Int          @default(100)
+  published    Boolean      @default(false)
+  teacherId    String
+
+  submissions  Submission[]
+
+  createdAt    DateTime     @default(now())
+}
+
+model Submission {
+  id               String           @id @default(uuid())
+  assignmentId     String
+  assignment       Assignment       @relation(fields: [assignmentId], references: [id])
+  studentId        String
+  student          User             @relation(fields: [studentId], references: [id])
+  submittedAt      DateTime         @default(now())
+  status           SubmissionStatus @default(pending)
+  fileUrl          String?
+  fileName         String?
+  fileType         String?          // image, pdf, docx, etc.
+  linkUrl          String?
+  comment          String?
+
+  // Grading & AI Evaluation
+  marks            Float?
+  grade            GradeType?
+  feedback         String?
+  aiFeedback       String?
+  aiScore          Float?
+  aiSuggestedGrade GradeType?
+  isBestAssignment Boolean          @default(false)
+
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+}
+
+model Reward {
+  id           String   @id @default(uuid())
+  weekId       String   // e.g. "2026-W28"
+  studentId    String
+  student      User     @relation(fields: [studentId], references: [id])
+  position     Int      // 1, 2, or 3
+  score        Float
+  subjectName  String
+  aiRationale  String
+  createdAt    DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  message   String
+  type      String   // assignment, grade, reward, announcement, warning
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Announcement {
+  id             String   @id @default(uuid())
+  title          String
+  message        String
+  attachmentUrl  String?
+  attachmentName String?
+  priority       Priority @default(Medium)
+  targetAudience String   // All or specific classId
+  teacherId      String
+  teacher        User     @relation(fields: [teacherId], references: [id])
+  createdAt      DateTime @default(now())
+}
+
+model LoginSession {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  loginDate  String
+  loginTime  String
+  logoutTime String?
+  ipAddress  String
+  browser    String
+  os         String
+  device     String
+  status     String   @default("Offline") // Online or Offline
+  lastActive DateTime @default(now())
+}
