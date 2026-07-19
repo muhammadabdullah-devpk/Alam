@@ -15,24 +15,37 @@ const PORT = 3000;
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
-// Initialize Gemini Client safely
-let ai: GoogleGenAI | null = null;
-if (process.env.GEMINI_API_KEY) {
+// Initialize Groq API Client configuration
+const GROQ_API_KEY = process.env.GROQ_API_KEY;
+console.log('Groq AI Client successfully configured server-side');
+
+async function callGroq(messages: any[], model: string = 'llama-3.3-70b-versatile', isJson: boolean = true) {
   try {
-    ai = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        }
-      }
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${GROQ_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: 0.2,
+        response_format: isJson ? { type: 'json_object' } : undefined
+      })
     });
-    console.log('Gemini AI Client successfully initialized server-side');
-  } catch (err) {
-    console.error('Failed to initialize Gemini AI Client:', err);
+    
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Groq API error: ${response.status} - ${errText}`);
+    }
+    
+    const data = await response.json();
+    return data.choices?.[0]?.message?.content || '{}';
+  } catch (err: any) {
+    console.error('Error in callGroq:', err.message);
+    throw err;
   }
-} else {
-  console.log('No GEMINI_API_KEY environment variable found. Falling back to high-fidelity AI simulation');
 }
 
 // ==========================================
@@ -715,83 +728,69 @@ app.post('/api/ai/analyze-image', async (req, res) => {
 
   const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
 
-  if (ai) {
+  if (GROQ_API_KEY) {
     try {
-      console.log('Invoking genuine server-side Gemini Flash Model for evaluation');
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.5-flash',
-        contents: [
-          {
-            inlineData: {
-              mimeType: 'image/png',
-              data: cleanBase64
-            }
-          },
-          {
-            text: `You are an expert AI Education Software Architect, Senior UI/UX Evaluator, and Mathematics Professor. Analyze the uploaded handwritten notebook image for the assignment "${assignmentTitle || 'Academy Assignment'}". 
-            
-            You are trained on and fully aware of the official ALAM Grade 10 Mathematics Curriculum:
-            - Unit 1: Real Numbers (Exercises 1.1, 1.2, 1.3, Review Exercise 1)
-            - Unit 2: Logarithms (Exercises 2.1, 2.2, 2.3, 2.4, Review Exercise 2)
-            - Unit 3: Set and Functions (Exercises 3.1, 3.2, 3.3, Review Exercise 3)
-            - Unit 4: Factorization and Algebraic Manipulation (Exercises 4.1, 4.2, 4.3, 4.4, Review Exercise 4)
-            - Unit 5: Linear Equations and Inequalities (Exercises 5.1, 5.2, Review Exercise 5)
-            - Unit 6: Trigonometry (Exercises 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, Review Exercise 6)
-            - Unit 7: Coordinate Geometry (Exercises 7.1, 7.2, 7.3, Review Exercise 7)
-            - Unit 8: Logic (Review Exercise 8)
-            - Unit 9: Similar Figures (Exercises 9.1, 9.2, 9.3, 9.4, Review Exercise 9)
-            - Unit 10: Graphs of Functions (Exercises 10.1, 10.2, Review Exercise 10)
-            - Unit 11: Loci and Construction (Exercises 11.1, 11.2, Review Exercise 11)
-            - Unit 12: Information Handling (Exercises 12.1, 12.2, Review Exercise 12)
-            - Unit 13: Probability (Exercises 13.1, 13.2, Review Exercise 13)
-
-            Perform:
-            1. Read handwriting and perform OCR text extraction.
-            2. Analyze handwriting clarity.
-            3. Detect any mathematical equations, diagrams, or coordinate proofs.
-            4. Rate assignment completeness and quality compared with instructions: ${promptInstructions || 'Follow standard core rubric'}.
-            5. Determine suggested score (from 0 to 100) and suggested grade out of: ['Excellent', 'Very Good', 'Good', 'Average', 'Poor', 'Need Improvement'].
-            6. Provide thorough constructivist feedback. 
-               CRITICAL ASSIGNMENT GRADING RULE: If this assignment is the final exercise of a unit (like a Review Exercise), detect this and incorporate custom high-praise congrats in the feedback signifying they have completed the full Unit and can now transition/advance to the next Unit!
-
-            You MUST respond in strict raw JSON format adhering to this schema:
+      console.log('Invoking genuine server-side Groq Llama Vision Model for evaluation');
+      const messages = [
+        {
+          role: 'user',
+          content: [
             {
-              "extractedText": "exact text transcription here",
-              "handwritingClarity": "Description of handwriting style, legibility rating, neatness",
-              "equations": "equations detected or none",
-              "diagrams": "diagram analysis or none",
-              "completeness": "completeness description",
-              "score": 85,
-              "suggestedGrade": "Excellent" | "Very Good" | "Good" | "Average" | "Poor" | "Need Improvement",
-              "constructiveFeedback": "personalized encouraging detailed analysis of errors, positive aspects, and next learning goals"
-            }
-            Do not include markdown triple-ticks in your output, respond with raw JSON.`
-          }
-        ],
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              extractedText: { type: Type.STRING },
-              handwritingClarity: { type: Type.STRING },
-              equations: { type: Type.STRING },
-              diagrams: { type: Type.STRING },
-              completeness: { type: Type.STRING },
-              score: { type: Type.INTEGER },
-              suggestedGrade: { type: Type.STRING },
-              constructiveFeedback: { type: Type.STRING }
-            },
-            required: ['extractedText', 'handwritingClarity', 'score', 'suggestedGrade', 'constructiveFeedback']
-          }
-        }
-      });
+              type: 'text',
+              text: `You are an expert AI Education Software Architect, Senior UI/UX Evaluator, and Mathematics Professor. Analyze the uploaded handwritten notebook image for the assignment "${assignmentTitle || 'Academy Assignment'}". 
+              
+              You are trained on and fully aware of the official ALAM Grade 10 Mathematics Curriculum:
+              - Unit 1: Real Numbers (Exercises 1.1, 1.2, 1.3, Review Exercise 1)
+              - Unit 2: Logarithms (Exercises 2.1, 2.2, 2.3, 2.4, Review Exercise 2)
+              - Unit 3: Set and Functions (Exercises 3.1, 3.2, 3.3, Review Exercise 3)
+              - Unit 4: Factorization and Algebraic Manipulation (Exercises 4.1, 4.2, 4.3, 4.4, Review Exercise 4)
+              - Unit 5: Linear Equations and Inequalities (Exercises 5.1, 5.2, Review Exercise 5)
+              - Unit 6: Trigonometry (Exercises 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, Review Exercise 6)
+              - Unit 7: Coordinate Geometry (Exercises 7.1, 7.2, 7.3, Review Exercise 7)
+              - Unit 8: Logic (Review Exercise 8)
+              - Unit 9: Similar Figures (Exercises 9.1, 9.2, 9.3, 9.4, Review Exercise 9)
+              - Unit 10: Graphs of Functions (Exercises 10.1, 10.2, Review Exercise 10)
+              - Unit 11: Loci and Construction (Exercises 11.1, 11.2, Review Exercise 11)
+              - Unit 12: Information Handling (Exercises 12.1, 12.2, Review Exercise 12)
+              - Unit 13: Probability (Exercises 13.1, 13.2, Review Exercise 13)
 
-      const resultText = response.text || '{}';
-      const parsed = JSON.parse(resultText);
+              Perform:
+              1. Read handwriting and perform OCR text extraction.
+              2. Analyze handwriting clarity.
+              3. Detect any mathematical equations, diagrams, or coordinate proofs.
+              4. Rate assignment completeness and quality compared with instructions: ${promptInstructions || 'Follow standard core rubric'}.
+              5. Determine suggested score (from 0 to 100) and suggested grade out of: ['Excellent', 'Very Good', 'Good', 'Average', 'Poor', 'Need Improvement'].
+              6. Provide thorough constructivist feedback. 
+                 CRITICAL ASSIGNMENT GRADING RULE: If this assignment is the final exercise of a unit (like a Review Exercise), detect this and incorporate custom high-praise congrats in the feedback signifying they have completed the full Unit and can now transition/advance to the next Unit!
+
+              You MUST respond in strict raw JSON format adhering to this schema:
+              {
+                "extractedText": "exact text transcription here",
+                "handwritingClarity": "Description of handwriting style, legibility rating, neatness",
+                "equations": "equations detected or none",
+                "diagrams": "diagram analysis or none",
+                "completeness": "completeness description",
+                "score": 85,
+                "suggestedGrade": "Excellent" | "Very Good" | "Good" | "Average" | "Poor" | "Need Improvement",
+                "constructiveFeedback": "personalized encouraging detailed analysis of errors, positive aspects, and next learning goals"
+              }
+              Do not include markdown triple-ticks in your output, respond with raw JSON.`
+            },
+            {
+              type: 'image_url',
+              image_url: {
+                url: `data:image/png;base64,${cleanBase64}`
+              }
+            }
+          ]
+        }
+      ];
+
+      const responseText = await callGroq(messages, 'llama-3.2-11b-vision-preview', true);
+      const parsed = JSON.parse(responseText);
       return res.json(parsed);
     } catch (err: any) {
-      console.error('Gemini OCR API failed, falling back to simulated engine:', err.message);
+      console.error('Groq Vision OCR API failed, falling back to simulated engine:', err.message);
     }
   }
 
@@ -830,9 +829,9 @@ app.post('/api/ai/predict-winners', async (req, res) => {
   const students = db.getUsers().filter(u => u.role === 'student');
   const submissions = db.getSubmissions();
   
-  if (ai) {
+  if (GROQ_API_KEY) {
     try {
-      console.log('Invoking Gemini Pro/Flash server-side model for weekly winners predictions');
+      console.log('Invoking Groq Llama Model for weekly winners predictions');
       const studentMetrics = students.map(s => {
         const subs = submissions.filter(sub => sub.studentId === s.id);
         const avgScore = subs.length ? subs.reduce((acc, sub) => acc + (sub.marks || 0), 0) / subs.length : s.performanceScore || 0;
@@ -845,32 +844,30 @@ app.post('/api/ai/predict-winners', async (req, res) => {
         };
       });
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.5-flash',
-        contents: `Analyze this academy student cohort metrics and predict:
-        1. Top 3 Position Winners (🥇, 🥈, 🥉) with custom AI evaluated Scores (out of 100) and personalized rationale details.
-        2. Most Improved Student.
-        3. Weak students needing immediate attention.
+      const prompt = `Analyze this academy student cohort metrics and predict:
+      1. Top 3 Position Winners (🥇, 🥈, 🥉) with custom evaluated Scores (out of 100) and personalized rationale details.
+      2. Most Improved Student.
+      3. Weak students needing immediate attention.
 
-        Cohort Data:
-        ${JSON.stringify(studentMetrics, null, 2)}
+      Cohort Data:
+      ${JSON.stringify(studentMetrics, null, 2)}
 
-        You MUST respond with raw JSON matching this TypeScript interface schema:
-        {
-          "winners": [
-            { "id": "student-user-id", "name": "Name", "score": 98.5, "position": 1, "reason": "AI rationale text" },
-            { "id": "student-user-id", "name": "Name", "score": 96.2, "position": 2, "reason": "AI rationale text" },
-            { "id": "student-user-id", "name": "Name", "score": 94.8, "position": 3, "reason": "AI rationale text" }
-          ],
-          "mostImproved": { "id": "student-id", "name": "Name", "reason": "reason for improvement selection" },
-          "weakStudents": [
-            { "id": "student-id", "name": "Name", "reason": "reason why and action points" }
-          ]
-        }
-        Respond with pure JSON format only, no markdown markers.`
-      });
+      You MUST respond with raw JSON matching this TypeScript interface schema:
+      {
+        "winners": [
+          { "id": "student-user-id", "name": "Name", "score": 98.5, "position": 1, "reason": "AI rationale text" },
+          { "id": "student-user-id", "name": "Name", "score": 96.2, "position": 2, "reason": "AI rationale text" },
+          { "id": "student-user-id", "name": "Name", "score": 94.8, "position": 3, "reason": "AI rationale text" }
+        ],
+        "mostImproved": { "id": "student-id", "name": "Name", "reason": "reason for improvement selection" },
+        "weakStudents": [
+          { "id": "student-id", "name": "Name", "reason": "reason why and action points" }
+        ]
+      }
+      Respond with pure JSON format only, no markdown markers.`;
 
-      const data = JSON.parse(response.text || '{}');
+      const responseText = await callGroq([{ role: 'user', content: prompt }], 'llama-3.3-70b-versatile', true);
+      const data = JSON.parse(responseText || '{}');
       
       // Update our database store with these winners dynamically!
       if (data.winners && data.winners.length === 3) {
@@ -888,8 +885,8 @@ app.post('/api/ai/predict-winners', async (req, res) => {
       }
 
       return res.json(data);
-    } catch (e) {
-      console.error('Gemini predictor model failed, using simulated matrix analysis:', e);
+    } catch (e: any) {
+      console.error('Groq predictor model failed, using simulated matrix analysis:', e.message);
     }
   }
 
@@ -1102,57 +1099,55 @@ app.post('/api/ai/analyze-excel', async (req, res) => {
     };
   });
 
-  if (ai) {
+  if (GROQ_API_KEY) {
     try {
-      console.log('Sending Math cohort evaluation to Gemini for deep performance analysis and profiles generation');
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.5-flash',
-        contents: `You are an advanced AI Math Advisor.
-        Analyze this student cohort evaluated for Math Unit ${uNum}: "${uName}" (exercises: ${uExRange}).
-        The student scores are based strictly on whether they performed at BEST (100), AVERAGE (70), or WORST (40) case standing, with a late submission penalty of -15 points applied if they were late (e.g. "WORST (Late)" scores 25, "BEST (Late)" scores 85). No attendance or roll number factors are used.
-        
-        Student processed metrics list:
-        ${JSON.stringify(processedStudents, null, 2)}
+      console.log('Sending Math cohort evaluation to Groq for deep performance analysis');
+      const prompt = `You are an advanced AI Math Advisor.
+      Analyze this student cohort evaluated for Math Unit ${uNum}: "${uName}" (exercises: ${uExRange}).
+      The student scores are based strictly on whether they performed at BEST (100), AVERAGE (70), or WORST (40) case standing, with a late submission penalty of -15 points applied if they were late (e.g. "WORST (Late)" scores 25, "BEST (Late)" scores 85). No attendance or roll number factors are used.
+      
+      Student processed metrics list:
+      ${JSON.stringify(processedStudents, null, 2)}
 
-        Provide a thorough, mathematically precise diagnostic evaluation in raw JSON adhering EXACTLY to this schema.
-        Do not add any markdown backticks or text wrapper blocks. Return the JSON directly.
+      Provide a thorough, mathematically precise diagnostic evaluation in raw JSON adhering EXACTLY to this schema.
+      Do not add any markdown backticks or text wrapper blocks. Return the JSON directly.
 
-        JSON schema to return:
-        {
-          "students": [
-            {
-              "name": "Student Name",
-              "avgAssignment": 88,
-              "consistency": 85,
-              "improvement": 90,
-              "aiScore": 92,
-              "normalizedGrade": "BEST" | "AVERAGE" | "WORST",
-              "whySelected": "Detailed Math-centric diagnostic description of their concept mastery and submission consistency.",
-              "strengths": ["list Math strength 1", "list Math strength 2"],
-              "weaknesses": ["list Math weakness 1", "list Math weakness 2"],
-              "teacherRecommendations": "Actionable instruction tips for teachers regarding Matrices / Trigonometry / Algebra topics.",
-              "parentFeedback": "Progress letter for parents detailing the student's Math homework standing.",
-              "improvementSuggestions": "Step-by-step Math problem solving tips for this student."
-            }
-          ],
-          "winners": [
-            { "name": "Name", "aiScore": 98, "position": 1, "reason": "Detailed Math-centric rationale for 1st place" },
-            { "name": "Name", "aiScore": 95, "position": 2, "reason": "Detailed Math-centric rationale for 2nd place" },
-            { "name": "Name", "aiScore": 92, "position": 3, "reason": "Detailed Math-centric rationale for 3rd place" }
-          ],
-          "mostImproved": { "name": "Name", "reason": "Detailed explanation of their positive trend across Unit exercises" },
-          "bestAssignmentPerformer": { "name": "Name", "avgAssignment": 98, "reason": "Detailed explanation" },
-          "weakStudents": [
-            { "name": "Name", "aiScore": 45, "reason": "Detailed diagnosis of their specific Math learning blockers" }
-          ]
-        }`
-      });
+      JSON schema to return:
+      {
+        "students": [
+          {
+            "name": "Student Name",
+            "avgAssignment": 88,
+            "consistency": 85,
+            "improvement": 90,
+            "aiScore": 92,
+            "normalizedGrade": "BEST" | "AVERAGE" | "WORST",
+            "whySelected": "Detailed Math-centric diagnostic description of their concept mastery and submission consistency.",
+            "strengths": ["list Math strength 1", "list Math strength 2"],
+            "weaknesses": ["list Math weakness 1", "list Math weakness 2"],
+            "teacherRecommendations": "Actionable instruction tips for teachers regarding Matrices / Trigonometry / Algebra topics.",
+            "parentFeedback": "Progress letter for parents detailing the student's Math homework standing.",
+            "improvementSuggestions": "Step-by-step Math problem solving tips for this student."
+          }
+        ],
+        "winners": [
+          { "name": "Name", "aiScore": 98, "position": 1, "reason": "Detailed Math-centric rationale for 1st place" },
+          { "name": "Name", "aiScore": 95, "position": 2, "reason": "Detailed Math-centric rationale for 2nd place" },
+          { "name": "Name", "aiScore": 92, "position": 3, "reason": "Detailed Math-centric rationale for 3rd place" }
+        ],
+        "mostImproved": { "name": "Name", "reason": "Detailed explanation of their positive trend across Unit exercises" },
+        "bestAssignmentPerformer": { "name": "Name", "avgAssignment": 98, "reason": "Detailed explanation" },
+        "weakStudents": [
+          { "name": "Name", "aiScore": 45, "reason": "Detailed diagnosis of their specific Math learning blockers" }
+        ]
+      }`;
 
-      const cleanText = response.text ? response.text.replace(/```json/g, '').replace(/```/g, '').trim() : '{}';
+      const responseText = await callGroq([{ role: 'user', content: prompt }], 'llama-3.3-70b-versatile', true);
+      const cleanText = responseText ? responseText.replace(/```json/g, '').replace(/```/g, '').trim() : '{}';
       const parsedResult = JSON.parse(cleanText);
       return res.json({ success: true, ...parsedResult });
     } catch (e: any) {
-      console.error('Gemini Math analysis failed, using local high-fidelity fallback generator:', e.message);
+      console.error('Groq Math analysis failed, using local high-fidelity fallback generator:', e.message);
     }
   }
 
