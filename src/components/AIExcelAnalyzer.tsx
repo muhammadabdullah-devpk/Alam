@@ -84,7 +84,7 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
   const [assignmentCount, setAssignmentCount] = useState<number>(3);
 
   // Interactive student performance states
-  const [studentsList, setStudentsList] = useState<MathStudent[]>(DEFAULT_COHORT);
+  const [studentsList, setStudentsList] = useState<MathStudent[]>([]);
   const [newStudentName, setNewStudentName] = useState<string>('');
   const [newStudentFatherName, setNewStudentFatherName] = useState<string>('');
 

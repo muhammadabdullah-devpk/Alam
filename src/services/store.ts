@@ -234,6 +234,17 @@ class DatabaseStore {
 
         console.log('PostgreSQL database schema tables verified.');
 
+        // Clean up fake seeded data from Postgres tables to ensure a clean start for the user
+        await client.query(`
+          DELETE FROM submissions WHERE id IN ('sub-aliza-1', 'sub-abdullah-1', 'sub-hamza-1');
+          DELETE FROM assignments WHERE id IN ('assign-math-1', 'assign-math-2');
+          DELETE FROM rewards WHERE id IN ('rew-1', 'rew-2', 'rew-3');
+          DELETE FROM announcements WHERE id IN ('ann-1');
+          DELETE FROM notifications WHERE id IN ('not-1', 'not-2', 'not-3');
+          DELETE FROM users WHERE id IN ('usr-aliza', 'usr-abdullah', 'usr-ali', 'usr-hamza');
+        `);
+        console.log('Cleaned up any lingering default fake seeded records from Postgres.');
+
         // Always ensure classes, subjects, units, and exercises are present to satisfy foreign key constraints
         for (const cls of this.data.classes) {
           await client.query(
@@ -484,6 +495,15 @@ class DatabaseStore {
         this.seed();
         this.save();
       }
+
+      // Filter out all fake seed data to make sure it doesn't linger in local cache
+      this.data.users = (this.data.users || []).filter(u => u.id !== 'usr-aliza' && u.id !== 'usr-abdullah' && u.id !== 'usr-ali' && u.id !== 'usr-hamza');
+      this.data.assignments = (this.data.assignments || []).filter(a => a.id !== 'assign-math-1' && a.id !== 'assign-math-2');
+      this.data.submissions = (this.data.submissions || []).filter(s => s.id !== 'sub-aliza-1' && s.id !== 'sub-abdullah-1' && s.id !== 'sub-hamza-1');
+      this.data.rewards = (this.data.rewards || []).filter(r => r.id !== 'rew-1' && r.id !== 'rew-2' && r.id !== 'rew-3');
+      this.data.announcements = (this.data.announcements || []).filter(a => a.id !== 'ann-1');
+      this.data.notifications = (this.data.notifications || []).filter(n => n.id !== 'not-1' && n.id !== 'not-2' && n.id !== 'not-3');
+      this.saveLocal();
     } catch (e) {
       console.error('Error loading database file, falling back to seeds', e);
       this.seed();
@@ -518,58 +538,7 @@ class DatabaseStore {
       avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150'
     };
 
-    const aliza: User = {
-      id: 'usr-aliza',
-      email: 'aliza@gmail.com',
-      name: 'Aliza Vance',
-      fatherName: 'George Vance',
-      role: 'student',
-      passwordHash: 'student123',
-      isFirstLogin: true,
-      rollNumber: 'ALAM-2026-041',
-      classId: 'class-10a',
-      section: 'A',
-      attendanceRate: 98,
-      performanceScore: 94,
-      avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150',
-      createdAt: '2026-07-01T00:00:00Z'
-    };
-
-    const abdullah: User = {
-      id: 'usr-abdullah',
-      email: 'abdullah@gmail.com',
-      name: 'Abdullah Omar',
-      fatherName: 'Omar Qureshi',
-      role: 'student',
-      passwordHash: 'student123',
-      isFirstLogin: true,
-      rollNumber: 'ALAM-2026-089',
-      classId: 'class-10a',
-      section: 'A',
-      attendanceRate: 92,
-      performanceScore: 88,
-      avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
-      createdAt: '2026-07-01T00:00:00Z'
-    };
-
-    const ali: User = {
-      id: 'usr-ali',
-      email: 'ali@gmail.com',
-      name: 'Ali',
-      fatherName: 'Muhammad Ali',
-      role: 'student',
-      passwordHash: 'student123',
-      isFirstLogin: true,
-      rollNumber: 'ALAM-2026-101',
-      classId: 'class-10a',
-      section: 'A',
-      attendanceRate: 95,
-      performanceScore: 90,
-      avatarUrl: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150',
-      createdAt: '2026-07-01T00:00:00Z'
-    };
-
-    this.data.users = [admin, teacher, aliza, abdullah, ali];
+    this.data.users = [admin, teacher];
 
     // 3. Subjects (Mathematics for Grade 9, Grade 10, Grade 11)
     const math9: Subject = { id: 'subj-math-9', name: 'Mathematics', classId: 'class-9a' };
@@ -631,208 +600,13 @@ class DatabaseStore {
     this.data.units = mathUnits;
     this.data.exercises = mathExercises;
 
-    // 6. Default Assignments
-    const assign1: Assignment = {
-      id: 'assign-math-1',
-      subjectId: 'subj-math-10',
-      unitId: 'u-m10-1',
-      exerciseId: 'ex-u-m10-1-1_1',
-      title: 'Quadratic Equation Solution Computations',
-      description: 'Solve the assigned quadratic equations using factorization and quadratic formula methods. Submit completed calculation sheets.',
-      deadlineDate: '2026-07-20',
-      deadlineTime: '23:59',
-      maxMarks: 100,
-      published: true,
-      teacherId: 'usr-teacher'
-    };
-
-    const assign2: Assignment = {
-      id: 'assign-math-2',
-      subjectId: 'subj-math-10',
-      unitId: 'u-m10-1',
-      exerciseId: 'ex-u-m10-1-1_2',
-      title: 'Completing Square Derivation & Proof',
-      description: 'Derive the quadratic formula by completing the square on the general quadratic form ax^2 + bx + c = 0. Show complete handwritten proofs.',
-      deadlineDate: '2026-07-25',
-      deadlineTime: '18:00',
-      maxMarks: 100,
-      published: true,
-      teacherId: 'usr-teacher'
-    };
-
-    this.data.assignments = [assign1, assign2];
-
-    // 7. Submissions
-    const subAliza1: Submission = {
-      id: 'sub-aliza-1',
-      assignmentId: 'assign-math-1',
-      studentId: 'usr-aliza',
-      submittedAt: '2026-07-16T14:30:00Z',
-      status: 'approved',
-      fileName: 'linear_transformations_submission.png',
-      fileUrl: 'https://images.unsplash.com/photo-1453733190148-c44698c265a8?w=800&auto=format&fit=crop&q=60',
-      fileType: 'image',
-      comment: 'Here is my complete proof for Exercise 1.1 with matrix transformation graphs.',
-      marks: 98,
-      grade: 'Excellent',
-      feedback: 'Elena (Aliza) demonstrated exceptional analytical depth in this weekly transformation assignment. Her proof formulation is pristine and shows beautiful coordinate mapping.',
-      aiSuggestedGrade: 'Excellent',
-      aiScore: 98,
-      aiFeedback: 'OCR detects handwritten proof with clear formatting. Answer quality is top-tier; complete equations matching instruction sets. Diagram detection confirmed.',
-      isBestAssignment: true
-    };
-
-    const subAbdullah1: Submission = {
-      id: 'sub-abdullah-1',
-      assignmentId: 'assign-math-1',
-      studentId: 'usr-abdullah',
-      submittedAt: '2026-07-17T09:15:00Z',
-      status: 'approved',
-      fileName: 'matrix_calc_proof.png',
-      fileUrl: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=800&auto=format&fit=crop&q=60',
-      fileType: 'image',
-      comment: 'Used linear coordinate models.',
-      marks: 92,
-      grade: 'Very Good',
-      feedback: 'Very strong computation. Minor arithmetic step skipped in orthogonal representation, but final bounds are completely correct.',
-      aiSuggestedGrade: 'Very Good',
-      aiScore: 90,
-      aiFeedback: 'Handwriting read: Medium clarity. Equation structure checked. Complete, quality feedback generated.'
-    };
-
-    // Hamza hasn't submitted yet (pending)
-    const subHamza1: Submission = {
-      id: 'sub-hamza-1',
-      assignmentId: 'assign-math-1',
-      studentId: 'usr-hamza',
-      submittedAt: '2026-07-18T22:00:00Z', // Late submission relative to 2026-07-18 17:57 (or we can mark it as pending)
-      status: 'pending',
-      fileName: 'handwritten_notes_blurred.jpg',
-      fileUrl: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=60',
-      fileType: 'image',
-      comment: 'Sorry I am submitting this near the deadline, handwriting is a bit messy.'
-    };
-
-    this.data.submissions = [subAliza1, subAbdullah1, subHamza1];
-
-    // 8. Rewards
-    this.data.rewards = [
-      {
-        id: 'rew-1',
-        weekId: '2026-W28',
-        studentId: 'usr-aliza',
-        position: 1,
-        score: 98.5,
-        subjectName: 'Advanced Data Structures',
-        aiRationale: 'Elena demonstrated exceptional analytical depth in the weekly algorithmic challenges. Her consistency in code optimization and flawless attendance record established a benchmark for the cohort.',
-        createdAt: '2026-07-15T18:00:00Z'
-      },
-      {
-        id: 'rew-2',
-        weekId: '2026-W28',
-        studentId: 'usr-abdullah',
-        position: 2,
-        score: 96.2,
-        subjectName: 'Applied Machine Learning',
-        aiRationale: 'Marcus (Abdullah) exhibited the highest velocity of improvement this week. His collaborative efforts in peer-review sessions and robust problem-solving metrics highlight strong leadership potential.',
-        createdAt: '2026-07-15T18:00:00Z'
-      },
-      {
-        id: 'rew-3',
-        weekId: '2026-hamza',
-        studentId: 'usr-hamza',
-        position: 3,
-        score: 94.8,
-        subjectName: 'System Architecture',
-        aiRationale: 'Aisha (Hamza) maintained flawless attendance and delivered consistently high-quality documentation. Her systematic approach to the weekly architecture project minimized structural flaws across the team.',
-        createdAt: '2026-07-15T18:00:00Z'
-      }
-    ];
-
-    // 9. Announcements
-    this.data.announcements = [
-      {
-        id: 'ann-1',
-        title: 'Linear Algebra Unit 1 Dynamic Evaluation Session',
-        message: 'Hello class, tomorrow we will have an interactive peer grading session on Unit 1. Please ensure your Exercise 1.1 is fully uploaded. We will use the portal’s AI Evaluation models to study handwriting styles and accuracy.',
-        priority: 'High',
-        targetAudience: 'All',
-        teacherId: 'usr-teacher',
-        teacherName: 'Prof. Alexander Wright',
-        createdAt: '2026-07-18T10:00:00Z'
-      }
-    ];
-
-    // 10. Sessions (Mock logins)
-    this.data.sessions = [
-      {
-        id: 'sess-1',
-        userId: 'usr-aliza',
-        userEmail: 'aliza@gmail.com',
-        userName: 'Aliza Vance',
-        role: 'student',
-        loginDate: '2026-07-18',
-        loginTime: '14:25:12',
-        status: 'Online',
-        ipAddress: '192.168.1.102',
-        browser: 'Google Chrome',
-        os: 'macOS Sequoia',
-        device: 'MacBook Pro',
-        lastActive: '2026-07-18T17:40:00Z'
-      },
-      {
-        id: 'sess-2',
-        userId: 'usr-abdullah',
-        userEmail: 'abdullah@gmail.com',
-        userName: 'Abdullah Omar',
-        role: 'student',
-        loginDate: '2026-07-18',
-        loginTime: '15:10:04',
-        status: 'Online',
-        ipAddress: '192.168.1.108',
-        browser: 'Safari',
-        os: 'macOS Sequoia',
-        device: 'MacBook Air',
-        lastActive: '2026-07-18T17:50:00Z'
-      },
-      {
-        id: 'sess-3',
-        userId: 'usr-teacher',
-        userEmail: 'teacher@gmail.com',
-        userName: 'Prof. Alexander Wright',
-        role: 'teacher',
-        loginDate: '2026-07-18',
-        loginTime: '09:00:00',
-        status: 'Online',
-        ipAddress: '10.0.0.4',
-        browser: 'Firefox Developer Edition',
-        os: 'Ubuntu 24.04',
-        device: 'Dell XPS Desktop',
-        lastActive: '2026-07-18T17:55:00Z'
-      }
-    ];
-
-    // 11. Initial Notifications
-    this.data.notifications = [
-      {
-        id: 'not-1',
-        userId: 'usr-aliza',
-        title: '🏆 Excellent Work on Unit 1',
-        message: 'Your assignment "Linear Matrix Transformations" was approved with an Excellent grade!',
-        type: 'grade',
-        timestamp: '2026-07-16T15:00:00Z',
-        isRead: false
-      },
-      {
-        id: 'not-2',
-        userId: 'usr-aliza',
-        title: '📢 New Announcement Published',
-        message: 'Prof. Wright published: Linear Algebra Unit 1 Dynamic Evaluation Session.',
-        type: 'announcement',
-        timestamp: '2026-07-18T10:05:00Z',
-        isRead: false
-      }
-    ];
+    // 6. Assignments, Submissions, Rewards, Announcements, Sessions, Notifications (Clean start)
+    this.data.assignments = [];
+    this.data.submissions = [];
+    this.data.rewards = [];
+    this.data.announcements = [];
+    this.data.sessions = [];
+    this.data.notifications = [];
   }
 
   // --- QUERY INTERFACES (CRUD) ---

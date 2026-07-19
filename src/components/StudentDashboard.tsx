@@ -23,7 +23,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
   // Submission Form State
   const [selectedAssignment, setSelectedAssignment] = useState<any | null>(null);
   const [comment, setComment] = useState('');
-  const [fileType, setFileType] = useState<'image' | 'pdf' | 'docx' | 'zip' | 'link'>('image');
+  const [fileType, setFileType] = useState<'image' | 'pdf' | 'docx' | 'excel' | 'zip' | 'link'>('image');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileUrl, setFileUrl] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
@@ -43,10 +43,24 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
 
   const fetchData = async () => {
     try {
-      // Assignments
+      // Fetch Syllabus first
+      const resSyl = await fetch('/api/syllabus');
+      const dataSyl = await resSyl.json();
+      setSyllabus(dataSyl);
+
+      // Fetch Assignments
       const resAssign = await fetch('/api/assignments');
       const dataAssign = await resAssign.json();
-      setAssignments(dataAssign);
+
+      // Filter assignments to show only those corresponding to student's classId
+      const studentSubjectIds = (dataSyl.subjects || [])
+        .filter((sub: any) => sub.classId === user.classId)
+        .map((sub: any) => sub.id);
+
+      const filteredAssign = dataAssign.filter((assign: any) => 
+        studentSubjectIds.includes(assign.subjectId)
+      );
+      setAssignments(filteredAssign);
 
       // Submissions
       const resSub = await fetch('/api/submissions');
@@ -67,11 +81,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
         ? dataAnn
         : dataAnn.filter((ann: any) => user.createdAt && new Date(ann.createdAt) > new Date(user.createdAt));
       setAnnouncements(filteredAnn);
-
-      // Syllabus
-      const resSyl = await fetch('/api/syllabus');
-      const dataSyl = await resSyl.json();
-      setSyllabus(dataSyl);
     } catch (err) {
       console.error('Error fetching student dashboard data:', err);
     }
@@ -97,16 +106,38 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
     setAnalyzing(true);
     setAiReport(null);
 
-    // Default mock document images for OCR demo if student didn't customize it
-    const defaultDocumentBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+    let fileDataStr = "";
+    if (selectedFile) {
+      try {
+        fileDataStr = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.readAsDataURL(selectedFile);
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = (error) => reject(error);
+        });
+      } catch (err) {
+        console.error("Failed to read file as base64:", err);
+      }
+    }
 
     try {
+      // Extract clean base64 image data if it is an image
+      let cleanBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+      if (fileDataStr && fileType === 'image') {
+        const matches = fileDataStr.match(/^data:(.+);base64,(.+)$/);
+        if (matches && matches.length === 3) {
+          cleanBase64 = matches[2];
+        } else {
+          cleanBase64 = fileDataStr;
+        }
+      }
+
       // Trigger AI evaluation
       const resAI = await fetch('/api/ai/analyze-image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          imageBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+          imageBase64: cleanBase64,
           assignmentTitle: selectedAssignment.title,
           promptInstructions: selectedAssignment.description
         })
@@ -114,7 +145,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
       const aiData = await resAI.json();
       setAiReport(aiData);
 
-      const uploadedFileName = selectedFile ? selectedFile.name : `${selectedAssignment.title.toLowerCase().replace(/\s+/g, '_')}_submission.${fileType === 'pdf' ? 'pdf' : fileType === 'docx' ? 'docx' : 'png'}`;
+      const uploadedFileName = selectedFile ? selectedFile.name : `${selectedAssignment.title.toLowerCase().replace(/\s+/g, '_')}_submission.${fileType === 'pdf' ? 'pdf' : fileType === 'docx' ? 'docx' : fileType === 'excel' ? 'xlsx' : fileType === 'zip' ? 'zip' : 'png'}`;
 
       // Submit to database with AI suggestions saved (but not graded yet!)
       const resSub = await fetch('/api/submissions', {
@@ -126,6 +157,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
           fileName: uploadedFileName,
           fileUrl: fileUrl || `https://storage.alam.edu/${uploadedFileName}`,
           fileType: fileType,
+          fileData: fileDataStr || undefined,
           linkUrl: linkUrl || undefined,
           comment: comment,
           aiScore: aiData.score || 85,
@@ -364,22 +396,33 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
           </h3>
 
           <div className="space-y-3.5 overflow-y-auto max-h-[360px] pr-1 custom-scrollbar">
-            {assignments.map((assign) => {
-              const mySub = submissions.find(s => s.assignmentId === assign.id);
-              return (
-                <div key={assign.id} className="bg-slate-50 rounded-xl p-4 border-2 border-[#cbd5e1] shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                  <div className="space-y-1 max-w-md">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-black text-white bg-[#002ba5] px-2 py-0.5 rounded uppercase">Mathematics</span>
-                      <span className="text-[10px] font-black text-[#002ba5] bg-[#e0f2fe] px-2 py-0.5 rounded uppercase">Unit 1</span>
+            {assignments.length === 0 ? (
+              <div className="flex flex-col items-center justify-center text-center py-16 text-black/60 space-y-3 bg-slate-50/50 rounded-2xl border-2 border-dashed border-slate-200 p-4">
+                <div className="w-12 h-12 bg-blue-50 text-[#002ba5] rounded-full flex items-center justify-center mx-auto">
+                  <Clock size={24} />
+                </div>
+                <div>
+                  <h4 className="font-black text-sm text-black">No Assignments Available</h4>
+                  <p className="text-xs max-w-xs mt-1 font-bold mx-auto">You have no active homework tasks assigned for your class grade at this time.</p>
+                </div>
+              </div>
+            ) : (
+              assignments.map((assign) => {
+                const mySub = submissions.find(s => s.assignmentId === assign.id);
+                return (
+                  <div key={assign.id} className="bg-slate-50 rounded-xl p-4 border-2 border-[#cbd5e1] shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div className="space-y-1 max-w-md">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[10px] font-black text-white bg-[#002ba5] px-2 py-0.5 rounded uppercase">Mathematics</span>
+                        <span className="text-[10px] font-black text-[#002ba5] bg-[#e0f2fe] px-2 py-0.5 rounded uppercase">Unit 1</span>
+                      </div>
+                      <h4 className="font-black text-sm text-black leading-snug">{assign.title}</h4>
+                      <p className="text-xs text-black/80 font-bold line-clamp-1">{assign.description}</p>
+                      <div className="flex gap-3 text-[10px] font-bold text-black/60">
+                        <span className="flex items-center gap-1"><Clock size={12}/> Due: {assign.deadlineDate} at {assign.deadlineTime}</span>
+                        <span>Marks: {assign.maxMarks}</span>
+                      </div>
                     </div>
-                    <h4 className="font-black text-sm text-black leading-snug">{assign.title}</h4>
-                    <p className="text-xs text-black/80 font-bold line-clamp-1">{assign.description}</p>
-                    <div className="flex gap-3 text-[10px] font-bold text-black/60">
-                      <span className="flex items-center gap-1"><Clock size={12}/> Due: {assign.deadlineDate} at {assign.deadlineTime}</span>
-                      <span>Marks: {assign.maxMarks}</span>
-                    </div>
-                  </div>
 
                   <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
                     {mySub ? (
@@ -409,7 +452,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
                   </div>
                 </div>
               );
-            })}
+            }))}
           </div>
         </div>
 
@@ -447,6 +490,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
                   <option value="image">Handwritten Notebook Image (OCR Active)</option>
                   <option value="pdf">PDF Document File</option>
                   <option value="docx">Word File (.docx)</option>
+                  <option value="excel">Excel Spreadsheet (.xlsx / .xls)</option>
                   <option value="zip">Project ZIP Archive</option>
                   <option value="link">Google Drive / GitHub Link</option>
                 </select>
@@ -467,7 +511,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
               ) : (
                 <div>
                   <label className="block text-[10px] font-black uppercase tracking-wider text-black/70 mb-1">
-                    {fileType === 'image' ? '📸 Image / Photo' : fileType === 'pdf' ? '📄 PDF File' : fileType === 'docx' ? '📝 Word File (.docx)' : '🗜️ ZIP Archive'}
+                    {fileType === 'image' ? '📸 Image / Photo' : fileType === 'pdf' ? '📄 PDF File' : fileType === 'docx' ? '📝 Word File (.docx)' : fileType === 'excel' ? '📊 Excel Spreadsheet' : '🗜️ ZIP Archive'}
                   </label>
                   <label className="border-2 border-dashed border-[#002ba5]/40 rounded-xl p-4 text-center cursor-pointer bg-slate-50 hover:bg-blue-50 transition-colors block">
                     <CloudUpload className="text-[#002ba5] mx-auto mb-2" size={28} />
@@ -480,7 +524,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
                       <>
                         <span className="text-xs font-black text-black block">Click to select file</span>
                         <span className="text-[10px] text-black/60 font-bold mt-0.5 inline-block">
-                          {fileType === 'image' ? 'JPG, PNG, WEBP supported' : fileType === 'pdf' ? 'PDF files only' : fileType === 'docx' ? '.docx Word files' : 'ZIP archives'}
+                          {fileType === 'image' ? 'JPG, PNG, WEBP supported' : fileType === 'pdf' ? 'PDF files only' : fileType === 'docx' ? '.docx Word files' : fileType === 'excel' ? 'Excel files (.xlsx / .xls)' : 'ZIP archives'}
                         </span>
                       </>
                     )}
@@ -491,6 +535,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
                         fileType === 'image' ? 'image/*' :
                         fileType === 'pdf' ? '.pdf,application/pdf' :
                         fileType === 'docx' ? '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document' :
+                        fileType === 'excel' ? '.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel' :
                         '.zip,application/zip'
                       }
                       onChange={(e) => {
@@ -545,61 +590,29 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
       </div>
 
       {aiReport && (
-        <div className="bg-[#e0f2fe] rounded-2xl p-6 border-2 border-[#002ba5] text-black space-y-4 shadow-2xl animate-fade-in">
-          <div className="flex items-center justify-between pb-3 border-b-2 border-[#002ba5]/20">
-            <div className="flex items-center gap-2">
-              <Sparkles className="text-[#002ba5] animate-bounce" size={24} />
-              <div>
-                <h3 className="text-base font-black text-black tracking-tight">Handwriting Verification Report</h3>
-                <span className="text-[9px] font-black text-[#002ba5] uppercase">Automated script verification complete</span>
-              </div>
+        <div className="bg-[#f8fafc] rounded-3xl p-8 border-2 border-emerald-500 text-black space-y-6 shadow-2xl animate-fade-in max-w-lg mx-auto relative overflow-hidden">
+          <div className="absolute -right-10 -top-10 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl"></div>
+          
+          <div className="flex flex-col items-center text-center space-y-4">
+            <div className="w-16 h-16 bg-emerald-50 rounded-full border-2 border-emerald-500 flex items-center justify-center text-emerald-600 animate-pulse">
+              <svg className="w-8 h-8 stroke-[3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
             </div>
+            
+            <div className="space-y-2">
+              <h3 className="text-xl font-black text-black tracking-tight">Submission Confirmed</h3>
+              <p className="text-sm font-extrabold text-black/80 max-w-sm leading-relaxed">
+                Your work has been submitted. Your teacher will review it and send your grade soon, so please have some patience.
+              </p>
+            </div>
+            
             <button 
               onClick={() => setAiReport(null)}
-              className="text-xs bg-white border-2 border-[#002ba5] hover:bg-slate-50 px-3 py-1 rounded-lg font-black text-[#002ba5] cursor-pointer"
+              className="mt-2 w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-2xl font-black text-xs transition-all shadow-md active:scale-95 cursor-pointer"
             >
-              Acknowledge
+              Okay, Got It
             </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs leading-relaxed">
-            <div className="space-y-3">
-              <div className="bg-white border-2 border-[#002ba5]/20 rounded-xl p-3.5">
-                <span className="font-black text-[#002ba5] block mb-1">📝 Extracted Handwriting Text (OCR):</span>
-                <p className="font-mono text-black/80 text-[11px] italic bg-slate-50 p-2.5 rounded-lg border border-[#cbd5e1] leading-relaxed">
-                  "{aiReport.extractedText}"
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-3 font-bold text-black/70">
-                <div className="bg-white p-2.5 rounded-lg border-2 border-[#cbd5e1]">
-                  <span className="text-[#002ba5] block text-[10px] uppercase font-black">Clarity Rating</span>
-                  <p className="text-black text-xs mt-0.5">{aiReport.handwritingClarity || 'High legible script style'}</p>
-                </div>
-                <div className="bg-white p-2.5 rounded-lg border-2 border-[#cbd5e1]">
-                  <span className="text-[#002ba5] block text-[10px] uppercase font-black">Diagram Check</span>
-                  <p className="text-black text-xs mt-0.5">{aiReport.diagrams || 'Diagram & graph bounds validated'}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <div className="flex justify-between items-center bg-white border-2 border-[#002ba5]/20 rounded-xl p-3.5">
-                <div>
-                  <span className="text-[#002ba5] block text-[10px] uppercase font-black">Suggested Score & Grade</span>
-                  <span className="text-2xl font-black text-[#002ba5] block mt-0.5">{aiReport.score} <span className="text-xs text-black/50 font-bold">/100</span></span>
-                </div>
-                <span className="bg-[#002ba5] text-white text-xs font-black px-3 py-1.5 rounded-xl uppercase shadow-md">
-                  {aiReport.suggestedGrade}
-                </span>
-              </div>
-
-              <div className="bg-white border-2 border-[#002ba5]/20 rounded-xl p-3.5">
-                <span className="font-black text-[#002ba5] block mb-1">💡 Academic Evaluation & Feedback:</span>
-                <p className="text-black/80 leading-relaxed text-[11px] font-bold">
-                  {aiReport.constructiveFeedback}
-                </p>
-              </div>
-            </div>
           </div>
         </div>
       )}

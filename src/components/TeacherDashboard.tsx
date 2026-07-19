@@ -525,17 +525,28 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user, curren
             </div>
 
             <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1 custom-scrollbar">
-              {filteredSubmissions.map((sub) => (
-                <div key={sub.id} className="bg-slate-50 rounded-xl p-4 border-2 border-[#cbd5e1] shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-black text-white bg-[#002ba5] px-2 py-0.5 rounded uppercase">{sub.studentName}</span>
-                      <span className="text-[10px] font-bold text-black/70">{sub.studentRollNumber}</span>
-                    </div>
-                    <h4 className="font-black text-xs text-[#002ba5] leading-snug">{sub.assignmentTitle}</h4>
-                    <span className="text-[10px] text-black/60 font-semibold block">Submitted: {new Date(sub.submittedAt).toLocaleDateString()} at {new Date(sub.submittedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
-                    {sub.comment && <p className="text-[10px] text-black italic">Student comment: "{sub.comment}"</p>}
+              {filteredSubmissions.length === 0 ? (
+                <div className="flex flex-col items-center justify-center text-center py-16 text-black/60 space-y-3 bg-slate-50/50 rounded-xl border-2 border-dashed border-slate-200 p-4">
+                  <div className="w-12 h-12 bg-blue-50 text-[#002ba5] rounded-full flex items-center justify-center mx-auto">
+                    <CheckCircle2 size={24} />
                   </div>
+                  <div>
+                    <h4 className="font-black text-sm text-black">All Evaluated</h4>
+                    <p className="text-xs max-w-xs mt-1 font-bold mx-auto">No pending student homework submissions await evaluation at this moment.</p>
+                  </div>
+                </div>
+              ) : (
+                filteredSubmissions.map((sub) => (
+                  <div key={sub.id} className="bg-slate-50 rounded-xl p-4 border-2 border-[#cbd5e1] shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-black text-white bg-[#002ba5] px-2 py-0.5 rounded uppercase">{sub.studentName}</span>
+                        <span className="text-[10px] font-bold text-black/70">{sub.studentRollNumber}</span>
+                      </div>
+                      <h4 className="font-black text-xs text-[#002ba5] leading-snug">{sub.assignmentTitle}</h4>
+                      <span className="text-[10px] text-black/60 font-semibold block">Submitted: {new Date(sub.submittedAt).toLocaleDateString()} at {new Date(sub.submittedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                      {sub.comment && <p className="text-[10px] text-black italic">Student comment: "{sub.comment}"</p>}
+                    </div>
 
                   <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
                     {sub.status === 'approved' ? (
@@ -559,7 +570,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user, curren
                     )}
                   </div>
                 </div>
-              ))}
+              )))}
             </div>
           </div>
 
@@ -581,15 +592,50 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user, curren
                   </button>
                 </div>
 
-                {/* Submited paper preview placeholder */}
+                {/* Submitted File Preview & Download */}
                 {activeGradingSub.fileUrl && (
-                  <div className="space-y-1.5">
-                    <span className="text-[10px] font-black text-black block uppercase">Handwritten Notebook Scan</span>
-                    <img 
-                      src={activeGradingSub.fileUrl} 
-                      alt="submission scan" 
-                      className="w-full h-32 rounded-xl object-cover border-2 border-[#cbd5e1] shadow-inner"
-                    />
+                  <div className="space-y-1.5 bg-slate-50 border-2 border-[#cbd5e1] rounded-2xl p-4">
+                    <span className="text-[10px] font-black text-black block uppercase tracking-wider">Submitted Attachment</span>
+                    
+                    {/* If image, show preview */}
+                    {activeGradingSub.fileType === 'image' && (
+                      <div className="mb-2">
+                        <img 
+                          src={activeGradingSub.fileUrl} 
+                          alt="submission scan" 
+                          className="w-full h-32 rounded-xl object-contain border border-slate-200 bg-white"
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200">
+                      <div className="flex items-center gap-2.5 overflow-hidden">
+                        {activeGradingSub.fileType === 'pdf' ? (
+                          <div className="bg-red-50 p-2 rounded-lg text-red-600 font-bold text-xs">PDF</div>
+                        ) : activeGradingSub.fileType === 'docx' ? (
+                          <div className="bg-blue-50 p-2 rounded-lg text-blue-600 font-bold text-xs">DOCX</div>
+                        ) : activeGradingSub.fileType === 'excel' ? (
+                          <div className="bg-emerald-50 p-2 rounded-lg text-emerald-600 font-bold text-xs">XLSX</div>
+                        ) : activeGradingSub.fileType === 'zip' ? (
+                          <div className="bg-amber-50 p-2 rounded-lg text-amber-600 font-bold text-xs">ZIP</div>
+                        ) : (
+                          <div className="bg-slate-100 p-2 rounded-lg text-slate-600 font-bold text-xs">FILE</div>
+                        )}
+                        <div className="overflow-hidden">
+                          <span className="text-xs font-black text-black block truncate">{activeGradingSub.fileName}</span>
+                          <span className="text-[9px] text-black/60 font-bold block uppercase">{activeGradingSub.fileType} File</span>
+                        </div>
+                      </div>
+                      <a 
+                        href={activeGradingSub.fileUrl} 
+                        download={activeGradingSub.fileName}
+                        target="_blank" 
+                        rel="noreferrer"
+                        className="bg-[#002ba5] hover:bg-blue-800 text-white font-extrabold text-[10px] px-3.5 py-2 rounded-lg shadow-sm whitespace-nowrap cursor-pointer"
+                      >
+                        Open File
+                      </a>
+                    </div>
                   </div>
                 )}
 

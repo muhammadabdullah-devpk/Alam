@@ -546,8 +546,8 @@ app.get('/api/submissions', (req, res) => {
 });
 
 // Submit assignment from student
-app.post('/api/submissions', (req, res) => {
-  const { assignmentId, studentId, fileUrl, fileName, fileType, linkUrl, comment } = req.body;
+app.post('/api/submissions', async (req, res) => {
+  const { assignmentId, studentId, fileUrl, fileName, fileType, linkUrl, comment, fileData, aiScore, aiSuggestedGrade, aiFeedback } = req.body;
   if (!assignmentId || !studentId) {
     return res.status(400).json({ error: 'Missing assignment or student context' });
   }
@@ -563,16 +563,58 @@ app.post('/api/submissions', (req, res) => {
     }
   }
 
+  let finalFileUrl = fileUrl || '';
+  if (fileData) {
+    if (process.env.VERCEL) {
+      // On Vercel, store the base64 data URL directly in the database
+      finalFileUrl = fileData;
+    } else {
+      // On localhost, save to uploads folder
+      try {
+        const fs = await import('fs');
+        const path = await import('path');
+        const uploadsDir = path.join(process.cwd(), 'uploads');
+        if (!fs.existsSync(uploadsDir)) {
+          fs.mkdirSync(uploadsDir, { recursive: true });
+        }
+        
+        const matches = fileData.match(/^data:(.+);base64,(.+)$/);
+        let buffer;
+        if (matches && matches.length === 3) {
+          buffer = Buffer.from(matches[2], 'base64');
+        } else {
+          buffer = Buffer.from(fileData, 'base64');
+        }
+        
+        const cleanFileName = Date.now() + '_' + (fileName || 'submission.dat').replace(/\s+/g, '_');
+        const filePath = path.join(uploadsDir, cleanFileName);
+        fs.writeFileSync(filePath, buffer);
+        finalFileUrl = `/uploads/${cleanFileName}`;
+        console.log(`[Local] Saved uploaded file to ${filePath}`);
+      } catch (e) {
+        console.error('Failed to save file locally, falling back to base64:', e);
+        finalFileUrl = fileData;
+      }
+    }
+  }
+
+  if (!finalFileUrl) {
+    finalFileUrl = 'https://images.unsplash.com/photo-1453733190148-c44698c265a8?w=800';
+  }
+
   const submission = db.createSubmission({
     assignmentId,
     studentId,
     submittedAt: new Date().toISOString(),
     status,
-    fileUrl: fileUrl || 'https://images.unsplash.com/photo-1453733190148-c44698c265a8?w=800',
+    fileUrl: finalFileUrl,
     fileName: fileName || 'handwritten_assignment.png',
     fileType: fileType || 'image',
     linkUrl,
-    comment
+    comment,
+    aiScore: aiScore || null,
+    aiSuggestedGrade: aiSuggestedGrade || null,
+    aiFeedback: aiFeedback || null
   });
 
   // Notify teacher
@@ -584,6 +626,8 @@ app.post('/api/submissions', (req, res) => {
     timestamp: new Date().toISOString(),
     isRead: false
   });
+
+  await db.sync();
 
   res.json(submission);
 });
@@ -1242,9 +1286,8 @@ app.post('/api/ai/analyze-excel', async (req, res) => {
   });
 });
 
-// ==========================================
-// SERVING FRONTEND VIA VITE OR STATIC DIST
-// ==========================================
+// Serve static uploaded files
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
