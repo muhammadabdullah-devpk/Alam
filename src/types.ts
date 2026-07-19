@@ -12,6 +12,7 @@ export interface User {
   id: string;
   email: string;
   name: string;
+  fatherName?: string;
   role: UserRole;
   passwordHash: string;
   isFirstLogin: boolean;

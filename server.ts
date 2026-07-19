@@ -52,7 +52,7 @@ async function callGroq(messages: any[], model: string = 'llama-3.3-70b-versatil
 // ==========================================
 
 // Auth Login
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const { email, password, browserInfo } = req.body;
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required' });
@@ -168,11 +168,14 @@ app.post('/api/auth/login', (req, res) => {
     lastActive: new Date().toISOString()
   });
 
+  await db.sync();
+
   return res.json({
     user: {
       id: user.id,
       email: user.email,
       name: displayName,
+      fatherName: user.fatherName || '',
       role: user.role,
       isFirstLogin: user.isFirstLogin,
       rollNumber: user.rollNumber,
@@ -187,7 +190,7 @@ app.post('/api/auth/login', (req, res) => {
   });
 });
 
-app.post('/api/auth/student-register', (req, res) => {
+app.post('/api/auth/student-register', async (req, res) => {
   const { name, classId, section, password, isRegisterTab, browserInfo } = req.body;
   if (!name || !classId || !section || !password) {
     return res.status(400).json({ error: 'Name, class, section, and password are required' });
@@ -262,11 +265,14 @@ app.post('/api/auth/student-register', (req, res) => {
     lastActive: now.toISOString()
   });
 
+  await db.sync();
+
   return res.json({
     user: {
       id: user!.id,
       email: user!.email,
       name: user!.name,
+      fatherName: user!.fatherName || '',
       role: user!.role,
       isFirstLogin: user!.isFirstLogin,
       rollNumber: user!.rollNumber,
@@ -283,7 +289,7 @@ app.post('/api/auth/student-register', (req, res) => {
 
 // Force Change Password
 
-app.post('/api/auth/change-password', (req, res) => {
+app.post('/api/auth/change-password', async (req, res) => {
   const { userId, currentPassword, newPassword } = req.body;
   if (!userId || !currentPassword || !newPassword) {
     return res.status(400).json({ error: 'Missing parameters' });
@@ -303,15 +309,18 @@ app.post('/api/auth/change-password', (req, res) => {
     isFirstLogin: false
   });
 
+  await db.sync();
+
   return res.json({ success: true, message: 'Password updated successfully' });
 });
 
 // Logout
-app.post('/api/auth/logout', (req, res) => {
+app.post('/api/auth/logout', async (req, res) => {
   const { userId } = req.body;
   if (userId) {
     db.updateSessionLogout(userId);
   }
+  await db.sync();
   return res.json({ success: true });
 });
 
@@ -1002,6 +1011,7 @@ app.post('/api/ai/analyze-excel', async (req, res) => {
   // Pre-process and calculate metrics for each student row based strictly on BEST/AVERAGE/WORST assignments
   const processedStudents = students.map((s: any, index: number) => {
     const name = s.name || s['Student Name'] || s.studentName || `Student ${index + 1}`;
+    const fatherName = s.fatherName || s['Father Name'] || s.fatherName || 'N/A';
     const comments = s.comments || s.Comments || s.feedback || '';
 
     // Identify all assignment grade keys
@@ -1085,6 +1095,7 @@ app.post('/api/ai/analyze-excel', async (req, res) => {
 
     return {
       name,
+      fatherName,
       avgAssignment,
       consistency,
       improvement,

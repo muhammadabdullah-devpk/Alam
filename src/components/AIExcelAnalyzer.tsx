@@ -17,6 +17,7 @@ interface AIExcelAnalyzerProps {
 
 interface MathStudent {
   name: string;
+  fatherName: string;
   comments: string;
   [key: string]: any;
 }
@@ -65,11 +66,11 @@ const generateAutoRemark = (student: MathStudent, assignmentCount: number) => {
 };
 
 const DEFAULT_COHORT: MathStudent[] = [
-  { name: 'Aliza Vance', assignment1: 'BEST', assignment2: 'BEST', assignment3: 'BEST', assignment4: 'BEST', assignment5: 'BEST', assignment6: 'BEST', assignment7: 'BEST', assignment8: 'BEST', assignment9: 'BEST', assignment10: 'BEST', comments: '' },
-  { name: 'Danial Ahmed', assignment1: 'BEST', assignment2: 'AVERAGE', assignment3: 'BEST', assignment4: 'BEST', assignment5: 'AVERAGE', assignment6: 'BEST', assignment7: 'AVERAGE', assignment8: 'BEST', assignment9: 'BEST', assignment10: 'AVERAGE', comments: '' },
-  { name: 'Zainab Fatima', assignment1: 'BEST', assignment2: 'AVERAGE', assignment3: 'AVERAGE', assignment4: 'BEST (Late)', assignment5: 'BEST', assignment6: 'AVERAGE', assignment7: 'BEST (Late)', assignment8: 'BEST', assignment9: 'AVERAGE', assignment10: 'BEST', comments: '' },
-  { name: 'Abdullah Omar', assignment1: 'AVERAGE', assignment2: 'AVERAGE', assignment3: 'WORST', assignment4: 'AVERAGE', assignment5: 'AVERAGE', assignment6: 'AVERAGE', assignment7: 'AVERAGE', assignment8: 'WORST', assignment9: 'AVERAGE', assignment10: 'AVERAGE', comments: '' },
-  { name: 'Sara Qazi', assignment1: 'WORST', assignment2: 'WORST', assignment3: 'AVERAGE', assignment4: 'WORST (Late)', assignment5: 'WORST', assignment6: 'WORST', assignment7: 'WORST', assignment8: 'AVERAGE', assignment9: 'WORST (Late)', assignment10: 'WORST', comments: '' }
+  { name: 'Aliza Vance', fatherName: 'George Vance', assignment1: 'BEST', assignment2: 'BEST', assignment3: 'BEST', assignment4: 'BEST', assignment5: 'BEST', assignment6: 'BEST', assignment7: 'BEST', assignment8: 'BEST', assignment9: 'BEST', assignment10: 'BEST', comments: '' },
+  { name: 'Danial Ahmed', fatherName: 'Ahmed Ali', assignment1: 'BEST', assignment2: 'AVERAGE', assignment3: 'BEST', assignment4: 'BEST', assignment5: 'AVERAGE', assignment6: 'BEST', assignment7: 'AVERAGE', assignment8: 'BEST', assignment9: 'BEST', assignment10: 'AVERAGE', comments: '' },
+  { name: 'Zainab Fatima', fatherName: 'Muhammad Ali', assignment1: 'BEST', assignment2: 'AVERAGE', assignment3: 'AVERAGE', assignment4: 'BEST (Late)', assignment5: 'BEST', assignment6: 'AVERAGE', assignment7: 'BEST (Late)', assignment8: 'BEST', assignment9: 'AVERAGE', assignment10: 'BEST', comments: '' },
+  { name: 'Abdullah Omar', fatherName: 'Omar Qureshi', assignment1: 'AVERAGE', assignment2: 'AVERAGE', assignment3: 'WORST', assignment4: 'AVERAGE', assignment5: 'AVERAGE', assignment6: 'AVERAGE', assignment7: 'AVERAGE', assignment8: 'WORST', assignment9: 'AVERAGE', assignment10: 'AVERAGE', comments: '' },
+  { name: 'Sara Qazi', fatherName: 'Qazi Majid', assignment1: 'WORST', assignment2: 'WORST', assignment3: 'AVERAGE', assignment4: 'WORST (Late)', assignment5: 'WORST', assignment6: 'WORST', assignment7: 'WORST', assignment8: 'AVERAGE', assignment9: 'WORST (Late)', assignment10: 'WORST', comments: '' }
 ];
 
 export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
@@ -85,6 +86,7 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
   // Interactive student performance states
   const [studentsList, setStudentsList] = useState<MathStudent[]>(DEFAULT_COHORT);
   const [newStudentName, setNewStudentName] = useState<string>('');
+  const [newStudentFatherName, setNewStudentFatherName] = useState<string>('');
 
   // Bulk File states
   const [fileHeaders, setFileHeaders] = useState<string[]>([]);
@@ -92,6 +94,7 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
   const [isMapping, setIsMapping] = useState<boolean>(false);
   const [columnMapping, setColumnMapping] = useState<Record<string, string>>({
     studentName: '',
+    fatherName: '',
     assignment1: '',
     assignment2: '',
     assignment3: '',
@@ -139,6 +142,7 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
     if (!newStudentName.trim()) return;
     const newStud: MathStudent = {
       name: newStudentName.trim(),
+      fatherName: newStudentFatherName.trim() || 'N/A',
       comments: ''
     };
     for (let i = 1; i <= 10; i++) {
@@ -147,6 +151,7 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
     newStud.comments = generateAutoRemark(newStud, assignmentCount);
     setStudentsList([...studentsList, newStud]);
     setNewStudentName('');
+    setNewStudentFatherName('');
   };
 
   // Delete student from interactive grid
@@ -231,6 +236,7 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
   const autoMapHeaders = (headers: string[]) => {
     const mapping: Record<string, string> = {
       studentName: '',
+      fatherName: '',
       assignment1: '',
       assignment2: '',
       assignment3: '',
@@ -243,7 +249,9 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
 
     headers.forEach(h => {
       const c = clean(h);
-      if (c.includes('name') || c.includes('student') || c.includes('fullname') || c.includes('pupil')) {
+      if (c.includes('father') || c.includes('parent') || c.includes('fathersname') || c.includes('fathername') || c.includes('guardian')) {
+        mapping.fatherName = h;
+      } else if (c.includes('name') || c.includes('student') || c.includes('fullname') || c.includes('pupil')) {
         mapping.studentName = h;
       } else if (c.includes('assign1') || c.includes('assignment1') || c.includes('hw1') || (c.includes('assign') && c.includes('1'))) {
         mapping.assignment1 = h;
@@ -274,6 +282,7 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
     const imported: MathStudent[] = rawUploadedRows.map(row => {
       return {
         name: row[columnMapping.studentName] || 'Imported Student',
+        fatherName: row[columnMapping.fatherName] || 'N/A',
         assignment1: row[columnMapping.assignment1] || 'AVERAGE',
         assignment2: row[columnMapping.assignment2] || 'AVERAGE',
         assignment3: row[columnMapping.assignment3] || 'AVERAGE',
@@ -296,6 +305,7 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
     const formattedStudents = studentsList.map(s => {
       const payloadObj: any = {
         name: s.name,
+        fatherName: s.fatherName || 'N/A',
         comments: s.comments
       };
       
@@ -340,11 +350,11 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
     const assignmentHeaders = Array.from({ length: assignmentCount }, (_, i) => `Assignment ${i + 1}`).join(',');
     
     let csvContent = "data:text/csv;charset=utf-8," 
-      + `Student Name,${assignmentHeaders},Consistency %,Improvement Trend %,Normalized standing,AI Math Score %,Diagnostic Standings\n`;
+      + `Student Name,Father Name,${assignmentHeaders},Consistency %,Improvement Trend %,Normalized standing,AI Math Score %,Diagnostic Standings\n`;
       
     analysisResult.students.forEach((s: any) => {
       const gradesStr = s.parsedGrades.map((g: any) => `"${g.rawGrade}"`).join(',');
-      csvContent += `"${s.name}",${gradesStr},${s.consistency},${s.improvement},"${s.normalizedGrade}",${s.aiScore},"${s.whySelected.replace(/"/g, '""')}"\n`;
+      csvContent += `"${s.name}","${s.fatherName || 'N/A'}",${gradesStr},${s.consistency},${s.improvement},"${s.normalizedGrade}",${s.aiScore},"${s.whySelected.replace(/"/g, '""')}"\n`;
     });
     
     const encodedUri = encodeURI(csvContent);
@@ -361,7 +371,8 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
     
     const rows = analysisResult.students.map((s: any) => {
       const exportObj: any = {
-        'Student Name': s.name
+        'Student Name': s.name,
+        'Father Name': s.fatherName || 'N/A'
       };
       s.parsedGrades.forEach((g: any, idx: number) => {
         exportObj[`Assignment ${idx + 1}`] = g.rawGrade;
@@ -459,13 +470,13 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
 
   const downloadSampleTemplate = () => {
     let csvContent = "data:text/csv;charset=utf-8," 
-      + "Student Name,Assignment 1,Assignment 2,Assignment 3,Comments\n"
-      + "Zainab Fatima,BEST,AVERAGE,BEST,Exemplary analytical math proofs formulation\n"
-      + "Danial Ahmed,BEST,BEST,BEST,Demonstrated flawless exercise solutions\n"
-      + "Hamza Khan,AVERAGE,WORST,AVERAGE,Shows some algebra slips but good try\n"
-      + "Aliza Vance,BEST,BEST,AVERAGE (Late),Extremely fast logic calculations\n"
-      + "Asad Omar,WORST,WORST,WORST (Late),Struggles with basic formulas, needs review\n"
-      + "Sara Qazi,WORST,AVERAGE,WORST,Homework is incomplete occasionally";
+      + "Student Name,Father Name,Assignment 1,Assignment 2,Assignment 3,Comments\n"
+      + "Zainab Fatima,Muhammad Ali,BEST,AVERAGE,BEST,Exemplary analytical math proofs formulation\n"
+      + "Danial Ahmed,Ahmed Ali,BEST,BEST,BEST,Demonstrated flawless exercise solutions\n"
+      + "Hamza Khan,Khan Muhammad,AVERAGE,WORST,AVERAGE,Shows some algebra slips but good try\n"
+      + "Aliza Vance,George Vance,BEST,BEST,AVERAGE (Late),Extremely fast logic calculations\n"
+      + "Asad Omar,Omar Qureshi,WORST,WORST,WORST (Late),Struggles with basic formulas, needs review\n"
+      + "Sara Qazi,Qazi Majid,WORST,AVERAGE,WORST,Homework is incomplete occasionally";
     
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
@@ -610,8 +621,15 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
                     type="text"
                     value={newStudentName}
                     onChange={(e) => setNewStudentName(e.target.value)}
-                    placeholder="Enter new student name..."
-                    className="bg-slate-50 border-2 border-[#cbd5e1] focus:border-[#002ba5] rounded-xl px-3.5 py-2 text-xs outline-none text-black font-semibold w-56"
+                    placeholder="Enter student name..."
+                    className="bg-slate-50 border-2 border-[#cbd5e1] focus:border-[#002ba5] rounded-xl px-3.5 py-2 text-xs outline-none text-black font-semibold w-44"
+                  />
+                  <input 
+                    type="text"
+                    value={newStudentFatherName}
+                    onChange={(e) => setNewStudentFatherName(e.target.value)}
+                    placeholder="Father's name..."
+                    className="bg-slate-50 border-2 border-[#cbd5e1] focus:border-[#002ba5] rounded-xl px-3.5 py-2 text-xs outline-none text-black font-semibold w-40"
                   />
                   <button
                     type="submit"
@@ -628,6 +646,7 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 uppercase text-[10px] font-black text-slate-700">
                       <th className="py-3 px-4">Student Name</th>
+                      <th className="py-3 px-4">Father's Name</th>
                       {Array.from({ length: assignmentCount }, (_, i) => (
                         <th key={i} className="py-3 px-4">Assignment {i + 1} standing</th>
                       ))}
@@ -647,6 +666,19 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
                               updated[sIdx].name = e.target.value;
                               setStudentsList(updated);
                             }}
+                            className="bg-transparent border-b border-transparent focus:border-[#002ba5] outline-none font-black text-black text-xs w-full"
+                          />
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <input 
+                            type="text"
+                            value={student.fatherName || ''}
+                            onChange={(e) => {
+                              const updated = [...studentsList];
+                              updated[sIdx].fatherName = e.target.value;
+                              setStudentsList(updated);
+                            }}
+                            placeholder="Enter Father's Name"
                             className="bg-transparent border-b border-transparent focus:border-[#002ba5] outline-none font-black text-black text-xs w-full"
                           />
                         </td>
@@ -774,6 +806,7 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
                 {Object.keys(columnMapping).map((expectedKey) => {
                   const readableLabels: Record<string, string> = {
                     studentName: '👤 Student Name Column',
+                    fatherName: '👤 Father\'s Name Column',
                     assignment1: '✍️ Assignment 1 Grade',
                     assignment2: '✍️ Assignment 2 Grade',
                     assignment3: '✍️ Assignment 3 Grade',
@@ -1071,6 +1104,9 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
                     <th onClick={() => toggleSort('name')} className="py-3 px-4 cursor-pointer select-none">
                       <div className="flex items-center gap-1">Student Name <ArrowUpDown size={12}/></div>
                     </th>
+                    <th onClick={() => toggleSort('fatherName')} className="py-3 px-4 cursor-pointer select-none">
+                      <div className="flex items-center gap-1">Father's Name <ArrowUpDown size={12}/></div>
+                    </th>
                     {Array.from({ length: assignmentCount }, (_, i) => (
                       <th key={i} className="py-3 px-4">
                         Assignment {i + 1}
@@ -1099,6 +1135,7 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
                       onClick={() => setSelectedStudent(student)}
                     >
                       <td className="py-3.5 px-4 font-black text-black text-sm">{student.name}</td>
+                      <td className="py-3.5 px-4 font-black text-black text-sm">{student.fatherName || 'N/A'}</td>
                       
                       {/* Show each assignment score grade */}
                       {Array.from({ length: assignmentCount }, (_, aIdx) => {
@@ -1168,6 +1205,7 @@ export const AIExcelAnalyzer: React.FC<AIExcelAnalyzerProps> = ({ user }) => {
                     <Sparkles size={12} /> Math Diagnostic Profile
                   </div>
                   <h3 className="text-2xl font-black text-black mt-1 leading-none">{selectedStudent.name}</h3>
+                  <span className="text-xs text-black/70 font-extrabold block mt-1 leading-none">S/O, D/O: {selectedStudent.fatherName || 'N/A'}</span>
                   <span className="text-xs text-black/60 font-bold block mt-1.5">Unit {selectedUnitPreset}: {customUnitName}</span>
                 </div>
 

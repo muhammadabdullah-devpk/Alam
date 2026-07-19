@@ -223,12 +223,13 @@ class DatabaseStore {
           );
         `);
 
-        // Add missing columns to sessions and notifications (safe migrations)
+        // Add missing columns to sessions, notifications, and users (safe migrations)
         await client.query(`
           ALTER TABLE sessions ADD COLUMN IF NOT EXISTS "userEmail" TEXT;
           ALTER TABLE sessions ADD COLUMN IF NOT EXISTS "userName" TEXT;
           ALTER TABLE sessions ADD COLUMN IF NOT EXISTS "role" TEXT;
           ALTER TABLE notifications ADD COLUMN IF NOT EXISTS "timestamp" TEXT;
+          ALTER TABLE users ADD COLUMN IF NOT EXISTS "fatherName" TEXT;
         `);
 
         console.log('PostgreSQL database schema tables verified.');
@@ -288,9 +289,9 @@ class DatabaseStore {
       // Users
       for (const row of this.data.users) {
         await client.query(
-          `INSERT INTO users (id, email, name, role, "passwordHash", "isFirstLogin", "avatarUrl", "rollNumber", "classId", section, "attendanceRate", "performanceScore")
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (id) DO NOTHING`,
-          [row.id, row.email, row.name, row.role, row.passwordHash, row.isFirstLogin, row.avatarUrl, row.rollNumber, row.classId, row.section, row.attendanceRate, row.performanceScore]
+          `INSERT INTO users (id, email, name, "fatherName", role, "passwordHash", "isFirstLogin", "avatarUrl", "rollNumber", "classId", section, "attendanceRate", "performanceScore")
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (id) DO NOTHING`,
+          [row.id, row.email, row.name, row.fatherName || null, row.role, row.passwordHash, row.isFirstLogin, row.avatarUrl, row.rollNumber, row.classId, row.section, row.attendanceRate, row.performanceScore]
         );
       }
 
@@ -456,6 +457,7 @@ class DatabaseStore {
   }
 
   private saveLocal() {
+    if (process.env.VERCEL) return;
     try {
       fs.writeFileSync(DB_FILE, JSON.stringify(this.data, null, 2), 'utf-8');
     } catch (e) {
@@ -465,6 +467,12 @@ class DatabaseStore {
 
   public save() {
     this.saveLocal();
+  }
+
+  public async sync() {
+    if (process.env.DATABASE_URL && pool) {
+      await this.pgQueue;
+    }
   }
 
   private load() {
@@ -514,6 +522,7 @@ class DatabaseStore {
       id: 'usr-aliza',
       email: 'aliza@gmail.com',
       name: 'Aliza Vance',
+      fatherName: 'George Vance',
       role: 'student',
       passwordHash: 'student123',
       isFirstLogin: true,
@@ -530,6 +539,7 @@ class DatabaseStore {
       id: 'usr-abdullah',
       email: 'abdullah@gmail.com',
       name: 'Abdullah Omar',
+      fatherName: 'Omar Qureshi',
       role: 'student',
       passwordHash: 'student123',
       isFirstLogin: true,
@@ -546,6 +556,7 @@ class DatabaseStore {
       id: 'usr-ali',
       email: 'ali@gmail.com',
       name: 'Ali',
+      fatherName: 'Muhammad Ali',
       role: 'student',
       passwordHash: 'student123',
       isFirstLogin: true,
