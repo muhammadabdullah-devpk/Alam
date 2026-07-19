@@ -217,7 +217,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
             <h1 className="text-2xl font-black text-black tracking-tight">{user.name}</h1>
             <div className="flex flex-wrap items-center gap-3 text-xs text-black font-black mt-1">
               <span className="bg-[#e0f2fe] text-[#002ba5] px-2.5 py-1 rounded-lg border border-[#002ba5]/10">Roll: {user.rollNumber || 'ALAM-2026-041'}</span>
-              <span className="bg-[#e0f2fe] text-[#002ba5] px-2.5 py-1 rounded-lg border border-[#002ba5]/10">Class: {user.classId === 'class-10a' ? 'Grade 10' : 'Grade 11'}</span>
+              <span className="bg-[#e0f2fe] text-[#002ba5] px-2.5 py-1 rounded-lg border border-[#002ba5]/10">Class: {user.classId === 'class-9a' ? 'Grade 9' : 'Grade 10'}</span>
               <span className="bg-[#e0f2fe] text-[#002ba5] px-2.5 py-1 rounded-lg border border-[#002ba5]/10">Section: {user.section || 'A'}</span>
             </div>
           </div>
@@ -478,6 +478,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user }) => {
                 >
                   Cancel
                 </button>
+              </div>
+
+              <div className="bg-blue-50 border border-blue-200 text-blue-900 rounded-xl p-3.5 text-[11px] font-bold leading-relaxed space-y-1">
+                <span className="text-[#002ba5] block text-[10px] font-extrabold uppercase">📌 Instructions</span>
+                <p>
+                  Attach your completed assignment sheet (Notebook photo, PDF, Word, Excel, or ZIP archive). Once submitted, please wait while your teacher reviews it and uploads your final grade.
+                </p>
               </div>
 
               <div>

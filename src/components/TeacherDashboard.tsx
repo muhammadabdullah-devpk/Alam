@@ -169,12 +169,20 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user, curren
   const publishAssignment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAssignTitle || !newAssignExId) return;
+
+    // Look up unit and subject dynamically from the selected exercise
+    const exerciseObj = syllabus.exercises.find((ex: any) => ex.id === newAssignExId);
+    const unitId = exerciseObj ? exerciseObj.unitId : 'unit-math-1';
+    
+    const unitObj = syllabus.units.find((u: any) => u.id === unitId);
+    const subjectId = unitObj ? unitObj.subjectId : 'subj-math';
+
     await fetch('/api/assignments', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        subjectId: newAssignSubjId || 'subj-math',
-        unitId: newAssignUnitId || 'unit-math-1',
+        subjectId: subjectId,
+        unitId: unitId,
         exerciseId: newAssignExId,
         title: newAssignTitle,
         description: newAssignDesc,
@@ -733,7 +741,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user, curren
               <div>
                 <h3 className="text-xl font-black tracking-tight flex items-center gap-2">
                   <BookOpen size={22} className="stroke-[2.5]" />
-                  Grade 10 Mathematics Core Curriculum
+                  Grade 9 Mathematics Core Curriculum
                 </h3>
                 <p className="text-xs text-blue-100/90 font-medium mt-1">Official syllabus matrix fully synchronized with our server-side Gemini AI OCR Evaluation Engine.</p>
               </div>
@@ -883,7 +891,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user, curren
                 <div key={sub.id} className="bg-slate-50 rounded-xl p-4 border-2 border-[#cbd5e1] space-y-3">
                   {(() => {
                     const cls = syllabus.classes.find((c: any) => c.id === sub.classId);
-                    const classLabel = cls ? `${cls.name}-${cls.section}` : 'Grade 10-A';
+                    const classLabel = cls ? `${cls.name}-${cls.section}` : 'Grade 9-A';
                     return (
                       <div className="flex justify-between items-center pb-2 border-b-2 border-[#cbd5e1]">
                         <span className="font-black text-xs text-[#002ba5] bg-blue-50 px-2.5 py-1 rounded-lg uppercase">

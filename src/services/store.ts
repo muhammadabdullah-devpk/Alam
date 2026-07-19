@@ -237,13 +237,18 @@ class DatabaseStore {
         // Clean up fake seeded data from Postgres tables to ensure a clean start for the user
         await client.query(`
           DELETE FROM submissions WHERE id IN ('sub-aliza-1', 'sub-abdullah-1', 'sub-hamza-1');
-          DELETE FROM assignments WHERE id IN ('assign-math-1', 'assign-math-2');
+          DELETE FROM assignments WHERE id IN ('assign-math-1', 'assign-math-2') OR "subjectId" = 'subj-math-11';
           DELETE FROM rewards WHERE id IN ('rew-1', 'rew-2', 'rew-3');
           DELETE FROM announcements WHERE id IN ('ann-1');
           DELETE FROM notifications WHERE id IN ('not-1', 'not-2', 'not-3');
           DELETE FROM users WHERE id IN ('usr-aliza', 'usr-abdullah', 'usr-ali', 'usr-hamza');
+          DELETE FROM exercises WHERE id LIKE 'ex-u-m11-%';
+          DELETE FROM units WHERE id LIKE 'u-m11-%';
+          DELETE FROM subjects WHERE id = 'subj-math-11';
+          DELETE FROM classes WHERE id = 'class-11a';
+          UPDATE users SET name = 'Prof. Abdullah', email = 'prof.abdullah@gmail.com' WHERE id = 'usr-teacher';
         `);
-        console.log('Cleaned up any lingering default fake seeded records from Postgres.');
+        console.log('Cleaned up any lingering default fake seeded records and Grade 11 references from Postgres.');
 
         // Always ensure classes, subjects, units, and exercises are present to satisfy foreign key constraints
         for (const cls of this.data.classes) {
@@ -514,8 +519,7 @@ class DatabaseStore {
     // 1. Classes
     const class9A: Class = { id: 'class-9a', name: 'Grade 9', section: 'A' };
     const class10A: Class = { id: 'class-10a', name: 'Grade 10', section: 'A' };
-    const class11A: Class = { id: 'class-11a', name: 'Grade 11', section: 'A' };
-    this.data.classes = [class9A, class10A, class11A];
+    this.data.classes = [class9A, class10A];
 
     // 2. Users (Admin, Teachers, Students)
     const admin: User = {
@@ -540,12 +544,11 @@ class DatabaseStore {
 
     this.data.users = [admin, teacher];
 
-    // 3. Subjects (Mathematics for Grade 9, Grade 10, Grade 11)
+    // 3. Subjects (Mathematics for Grade 9, Grade 10)
     const math9: Subject = { id: 'subj-math-9', name: 'Mathematics', classId: 'class-9a' };
     const math10: Subject = { id: 'subj-math-10', name: 'Mathematics', classId: 'class-10a' };
-    const math11: Subject = { id: 'subj-math-11', name: 'Mathematics', classId: 'class-11a' };
     const physics10: Subject = { id: 'subj-physics-10', name: 'Physics', classId: 'class-10a' };
-    this.data.subjects = [math9, math10, math11, physics10];
+    this.data.subjects = [math9, math10, physics10];
 
     // 4. Detailed Units and Exercises for Subjects
     const rawUnitsData = [
@@ -563,11 +566,7 @@ class DatabaseStore {
       { id: 'u-m10-4', subjectId: 'subj-math-10', name: 'Unit 4: Partial Fractions', exercises: ['4.1', '4.2'], review: 'Review Exercise 4' },
       { id: 'u-m10-5', subjectId: 'subj-math-10', name: 'Unit 5: Sets and Functions', exercises: ['5.1', '5.2', '5.3'], review: 'Review Exercise 5' },
       { id: 'u-m10-6', subjectId: 'subj-math-10', name: 'Unit 6: Basic Statistics', exercises: ['6.1', '6.2', '6.3'], review: 'Review Exercise 6' },
-      { id: 'u-m10-7', subjectId: 'subj-math-10', name: 'Unit 7: Introduction to Trigonometry', exercises: ['7.1', '7.2', '7.3'], review: 'Review Exercise 7' },
-
-      // Grade 11 Mathematics (subj-math-11)
-      { id: 'u-m11-1', subjectId: 'subj-math-11', name: 'Unit 1: Complex Numbers', exercises: ['1.1', '1.2'], review: 'Review Exercise 1' },
-      { id: 'u-m11-2', subjectId: 'subj-math-11', name: 'Unit 2: Matrices and Determinants', exercises: ['2.1', '2.2'], review: 'Review Exercise 2' }
+      { id: 'u-m10-7', subjectId: 'subj-math-10', name: 'Unit 7: Introduction to Trigonometry', exercises: ['7.1', '7.2', '7.3'], review: 'Review Exercise 7' }
     ];
 
     const mathUnits: Unit[] = [];

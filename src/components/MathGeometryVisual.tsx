@@ -124,7 +124,7 @@ export const MathGeometryVisual: React.FC = () => {
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
           <span>Syllabus Aligned AI</span>
         </div>
-        <span>Grade 10 Mathematics Core</span>
+        <span>Grade 9 Mathematics Core</span>
       </div>
 
       {/* Embedded keyframe styles for curve dash drawing */}
